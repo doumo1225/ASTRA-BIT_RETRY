@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIXEL SURVIVOR MVP</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: #070b14;
+      color: #e6f1ff;
+      font-family: ui-monospace, "Cascadia Mono", "Consolas", "MS Gothic", monospace;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 12px 16px;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(7, 11, 20, 0.88);
+      border: 2px solid #00f0ff;
+      box-shadow: 4px 4px 0 rgba(0, 240, 255, 0.25);
+      padding: 8px 12px;
+    }
+
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+      min-width: 68px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #8aa4c8;
+      letter-spacing: 0.08em;
+    }
+
+    .stat-value {
+      font-size: 19px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    .stat-value.time  { color: #00f0ff; }
+    .stat-value.level { color: #39ff88; }
+    .stat-value.kills { color: #ff4d8d; }
+    .stat-value.pts   { color: #ffe600; }
+
+    .bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 168px;
+    }
+
+    .bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #b7c9e2;
+    }
+
+    .bar-bg {
+      width: 100%;
+      height: 12px;
+      background: #141e33;
+      border: 2px solid #35507a;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+    }
+
+    #hp-fill {
+      background: #ff3366;
+    }
+
+    #exp-fill {
+      background: #39ff88;
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: #9cb4d6;
+      background: rgba(7, 11, 20, 0.85);
+      padding: 5px 12px;
+      border: 1px solid #2b4268;
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    /* Overlay & Modal */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 18, 0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 16px;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      background: #0c1424;
+      border: 3px solid #00f0ff;
+      box-shadow: 8px 8px 0 rgba(0, 240, 255, 0.22);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+      color: #00f0ff;
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: #9cb4d6;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    /* Level Up Cards */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .card {
+      background: #101c33;
+      border: 2px solid #2e5280;
+      padding: 16px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: #ffffff;
+      font-family: inherit;
+    }
+
+    .card:hover {
+      border-color: #00f0ff;
+      background: #152645;
+      transform: translate(-2px, -2px);
+      box-shadow: 4px 4px 0 rgba(0, 240, 255, 0.35);
+    }
+
+    .card-key {
+      font-size: 11px;
+      color: #00f0ff;
+      border: 1px solid #00f0ff;
+      padding: 2px 6px;
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      border: 2px solid currentColor;
+    }
+
+    .card-name {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: #a9c0df;
+      line-height: 1.45;
+    }
+
+    /* Result Stats */
+    .result-stats {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 14px 0 18px;
+      flex-wrap: wrap;
+    }
+
+    .result-item {
+      background: #101c33;
+      border: 2px solid #284266;
+      padding: 10px 14px;
+      min-width: 118px;
+    }
+
+    /* Persistent Upgrade Shop */
+    .shop-box {
+      background: #09101d;
+      border: 2px solid #2b4268;
+      padding: 14px;
+      margin: 16px 0 18px;
+      text-align: left;
+    }
+
+    .shop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
+    .shop-title {
+      color: #ffe600;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .shop-pts {
+      color: #ffe600;
+      font-weight: 700;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .shop-item {
+      background: #101c33;
+      border: 2px solid #2e5280;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .shop-item-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .shop-item-lv {
+      font-size: 11px;
+      color: #39ff88;
+    }
+
+    .shop-item-desc {
+      font-size: 11px;
+      color: #9cb4d6;
+      line-height: 1.35;
+    }
+
+    .btn-buy {
+      margin-top: 4px;
+      background: #183052;
+      color: #ffe600;
+      border: 2px solid #ffe600;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn-buy:hover:not(:disabled) {
+      background: #ffe600;
+      color: #070b14;
+    }
+
+    .btn-buy:disabled {
+      opacity: 0.45;
+      border-color: #556a8a;
+      color: #8aa4c8;
+      cursor: not-allowed;
+    }
+
+    /* Action Buttons */
+    .actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: #00f0ff;
+      color: #070b14;
+      border: 2px solid #ffffff;
+      box-shadow: 4px 4px 0 rgba(0, 240, 255, 0.35);
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+    }
+
+    .btn-primary:hover {
+      background: #7df7ff;
+      transform: translate(-1px, -1px);
+    }
+
+    .btn-secondary {
+      background: #101c33;
+      color: #c5d8f0;
+      border: 2px solid #486996;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      border-color: #00f0ff;
+      color: #ffffff;
+    }
+
+    .reset-wrap {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .btn-reset {
+      background: transparent;
+      color: #7c93b5;
+      border: 1px solid #354c70;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn-reset:hover {
+      color: #ff4d8d;
+      border-color: #ff4d8d;
+    }
+
+    @media (max-width: 680px) {
+      .cards, .shop-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="bar-wrap">
+        <div class="bar-header">
+          <span>HP</span>
+          <span id="hp-text">100 / 100</span>
+        </div>
+        <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-header">
+          <span>EXP</span>
+          <span id="exp-text">0 / 8</span>
+        </div>
+        <div class="bar-bg"><div id="exp-fill" class="bar-fill" style="width: 0%;"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="stat-box">
+        <span class="stat-label">TIME/01:30</span>
+        <span id="time-text" class="stat-value time">00:00</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">LV</span>
+        <span id="level-text" class="stat-value level">1</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">KILLS</span>
+        <span id="kills-text" class="stat-value kills">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">PT</span>
+        <span id="pts-text" class="stat-value pts">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">移動: WASD / 矢印 ｜ 攻撃: 自動 ｜ 強化選択: 1・2・3 ｜ 開始: ENTER ｜ リトライ: R</div>
+
+  <!-- Home Modal -->
+  <div id="home-overlay" class="overlay active">
+    <div class="modal">
+      <div class="modal-title">PIXEL SURVIVOR</div>
+      <div class="modal-sub">敵を討って成長し、90秒間生き延びろ。<br>獲得したPTで初期能力を永続強化できる。</div>
+      <div id="home-shop" class="shop-box"></div>
+      <div class="actions">
+        <button id="start-btn" class="btn-primary">START (ENTER)</button>
+      </div>
+      <div class="reset-wrap">
+        <button id="home-reset-btn" class="btn-reset">強化データ初期化</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Up Modal -->
+  <div id="levelup-overlay" class="overlay">
+    <div class="modal">
+      <div class="modal-title" style="color: #39ff88;">LEVEL UP!</div>
+      <div class="modal-sub">強化を1つ選択（クリック または 1 / 2 / 3 キー）</div>
+      <div id="upgrade-cards" class="cards"></div>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div id="result-overlay" class="overlay">
+    <div class="modal">
+      <div id="result-title" class="modal-title">GAME OVER</div>
+      <div id="result-sub" class="modal-sub">強化して再挑戦しよう</div>
+      <div class="result-stats">
+        <div class="result-item">
+          <div class="stat-label">TIME</div>
+          <div id="result-time" class="stat-value time">00:00</div>
+        </div>
+        <div class="result-item">
+          <div class="stat-label">LEVEL</div>
+          <div id="result-level" class="stat-value level">1</div>
+        </div>
+        <div class="result-item">
+          <div class="stat-label">KILLS</div>
+          <div id="result-kills" class="stat-value kills">0</div>
+        </div>
+        <div class="result-item">
+          <div class="stat-label">GET PT</div>
+          <div id="result-earned" class="stat-value pts">+0</div>
+        </div>
+      </div>
+      <div id="result-shop" class="shop-box"></div>
+      <div class="actions">
+        <button id="retry-btn" class="btn-primary">RETRY (R)</button>
+        <button id="to-home-btn" class="btn-secondary">HOME</button>
+      </div>
+      <div class="reset-wrap">
+        <button id="result-reset-btn" class="btn-reset">強化データ初期化</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. テンプレート設定（色・バランス・強化内容はここを集約）
+    // =========================================================
+    const CONFIG = {
+      storageKey: "pixel_survivor_meta_v1",
+      clearTimeSec: 90,
+      gridSize: 32,
+      pointsPerKill: 1,
+      gameOverBonusPt: 5,
+      clearBonusPt: 25,
+      colors: {
+        bg: "#070b14",
+        grid: "rgba(42, 74, 122, 0.22)",
+        player: "#00f0ff",
+        playerCore: "#ffffff",
+        bullet: "#ffe600",
+        gem: "#39ff88",
+        enemyNormal: "#ff2e63",
+        enemyFast: "#ff9f1c",
+        enemyTank: "#b55cff",
+        hitFlash: "#ffffff"
+      },
+      player: {
+        radius: 12,
+        maxHp: 100,
+        speed: 225,
+        invincibleSec: 0.45,
+        pickupRadius: 85,
+        fireIntervalSec: 0.55,
+        bulletSpeed: 540,
+        bulletRadius: 5,
+        bulletDamage: 12,
+        bulletCount: 1,
+        bulletSpreadRad: 0.14
+      },
+      exp: {
+        baseRequired: 8,
+        growthRate: 1.32
+      },
+      spawn: {
+        initialIntervalSec: 1.05,
+        minIntervalSec: 0.24,
+        maxEnemies: 140
+      },
+      enemies: {
+        normal: { size: 12, hp: 20, speed: 95,  damage: 12, exp: 3, type: "normal" },
+        fast:   { size: 9,  hp: 14, speed: 155, damage: 10, exp: 4, type: "fast" },
+        tank:   { size: 17, hp: 58, speed: 68,  damage: 20, exp: 9, type: "tank" }
+      }
+    };
+
+    // 永続強化（強くなってニューゲーム用）
+    const META_UPGRADES = [
+      {
+        id: "atk",
+        name: "初期攻撃力 UP",
+        desc: "初期弾威力 +3",
+        maxLv: 10,
+        baseCost: 10,
+        costStep: 8,
+        bonusPerLv: 3
+      },
+      {
+        id: "hp",
+        name: "最大HP UP",
+        desc: "最大HP +20",
+        maxLv: 10,
+        baseCost: 10,
+        costStep: 8,
+        bonusPerLv: 20
+      },
+      {
+        id: "spd",
+        name: "移動速度 UP",
+        desc: "移動速度 +15",
+        maxLv: 10,
+        baseCost: 10,
+        costStep: 8,
+        bonusPerLv: 15
+      }
+    ];
+
+    // ラン中のLvUP強化候補（4種からランダムに3択）
+    const RUN_UPGRADES = [
+      {
+        id: "multishot",
+        name: "弾数 +1",
+        desc: "同時発射する弾が1発増える",
+        badge: "+1",
+        color: "#00f0ff",
+        apply: (p) => { p.bulletCount += 1; }
+      },
+      {
+        id: "firerate",
+        name: "連射速度 UP",
+        desc: "攻撃間隔を短縮（-18%）",
+        badge: "SPD",
+        color: "#ffe600",
+        apply: (p) => { p.fireIntervalSec = Math.max(0.11, p.fireIntervalSec * 0.82); }
+      },
+      {
+        id: "power",
+        name: "弾サイズ＆威力 UP",
+        desc: "威力+45% / 弾サイズ+22%",
+        badge: "PWR",
+        color: "#ff4d8d",
+        apply: (p) => {
+          p.bulletDamage = Math.round(p.bulletDamage * 1.45);
+          p.bulletRadius = Math.min(20, p.bulletRadius * 1.22);
+        }
+      },
+      {
+        id: "movespeed",
+        name: "移動速度 UP",
+        desc: "移動速度+18% / 回収範囲UP",
+        badge: "MOV",
+        color: "#39ff88",
+        apply: (p) => {
+          p.speed = Math.min(480, Math.round(p.speed * 1.18));
+          p.pickupRadius = Math.min(220, Math.round(p.pickupRadius + 16));
+        }
+      }
+    ];
+
+    // =========================================================
+    // 2. Canvas / DOM 参照
+    // =========================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const ui = {
+      hpText: document.getElementById("hp-text"),
+      hpFill: document.getElementById("hp-fill"),
+      expText: document.getElementById("exp-text"),
+      expFill: document.getElementById("exp-fill"),
+      timeText: document.getElementById("time-text"),
+      levelText: document.getElementById("level-text"),
+      killsText: document.getElementById("kills-text"),
+      ptsText: document.getElementById("pts-text"),
+      homeOverlay: document.getElementById("home-overlay"),
+      homeShop: document.getElementById("home-shop"),
+      startBtn: document.getElementById("start-btn"),
+      homeResetBtn: document.getElementById("home-reset-btn"),
+      levelupOverlay: document.getElementById("levelup-overlay"),
+      upgradeCards: document.getElementById("upgrade-cards"),
+      resultOverlay: document.getElementById("result-overlay"),
+      resultTitle: document.getElementById("result-title"),
+      resultSub: document.getElementById("result-sub"),
+      resultTime: document.getElementById("result-time"),
+      resultLevel: document.getElementById("result-level"),
+      resultKills: document.getElementById("result-kills"),
+      resultEarned: document.getElementById("result-earned"),
+      resultShop: document.getElementById("result-shop"),
+      retryBtn: document.getElementById("retry-btn"),
+      toHomeBtn: document.getElementById("to-home-btn"),
+      resultResetBtn: document.getElementById("result-reset-btn")
+    };
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // =========================================================
+    // 3. 永続データ（localStorage）管理
+    // =========================================================
+    function defaultMeta() {
+      return {
+        points: 0,
+        upgrades: { atk: 0, hp: 0, spd: 0 }
+      };
+    }
+
+    function loadMeta() {
+      try {
+        const raw = localStorage.getItem(CONFIG.storageKey);
+        if (!raw) return defaultMeta();
+        const parsed = JSON.parse(raw);
+        return {
+          points: Number(parsed.points) || 0,
+          upgrades: {
+            atk: Number(parsed.upgrades?.atk) || 0,
+            hp: Number(parsed.upgrades?.hp) || 0,
+            spd: Number(parsed.upgrades?.spd) || 0
+          }
+        };
+      } catch {
+        return defaultMeta();
+      }
+    }
+
+    function saveMeta() {
+      try {
+        localStorage.setItem(CONFIG.storageKey, JSON.stringify(meta));
+      } catch {
+        // ストレージ無効環境でもゲーム進行は止めない
+      }
+    }
+
+    function getMetaUpgradeCost(item) {
+      const lv = meta.upgrades[item.id] || 0;
+      return item.baseCost + lv * item.costStep;
+    }
+
+    function buyMetaUpgrade(id) {
+      const item = META_UPGRADES.find((u) => u.id === id);
+      if (!item) return;
+      const lv = meta.upgrades[id] || 0;
+      const cost = getMetaUpgradeCost(item);
+      if (lv >= item.maxLv || meta.points < cost) return;
+
+      meta.points -= cost;
+      meta.upgrades[id] = lv + 1;
+      saveMeta();
+      renderShops();
+      updateHud();
+    }
+
+    function resetMeta() {
+      if (!window.confirm("所持PTと永続強化をすべて初期化しますか？")) return;
+      meta = defaultMeta();
+      saveMeta();
+      renderShops();
+      updateHud();
+    }
+
+    function renderShopInto(container) {
+      container.innerHTML = `
+        <div class="shop-header">
+          <span class="shop-title">[ 永続強化 / NEW GAME+ ]</span>
+          <span class="shop-pts">所持PT: ${meta.points}</span>
+        </div>
+        <div class="shop-grid"></div>
+      `;
+      const grid = container.querySelector(".shop-grid");
+
+      META_UPGRADES.forEach((item) => {
+        const lv = meta.upgrades[item.id] || 0;
+        const isMax = lv >= item.maxLv;
+        const cost = getMetaUpgradeCost(item);
+        const canBuy = !isMax && meta.points >= cost;
+
+        const el = document.createElement("div");
+        el.className = "shop-item";
+        el.innerHTML = `
+          <div>
+            <div class="shop-item-name">${item.name}</div>
+            <div class="shop-item-lv">Lv.${lv} / ${item.maxLv}</div>
+            <div class="shop-item-desc">${item.desc}</div>
+          </div>
+          <button type="button" class="btn-buy" ${canBuy ? "" : "disabled"}>
+            ${isMax ? "MAX" : `強化 (${cost} PT)`}
+          </button>
+        `;
+        el.querySelector(".btn-buy").addEventListener("click", () => buyMetaUpgrade(item.id));
+        grid.appendChild(el);
+      });
+    }
+
+    function renderShops() {
+      renderShopInto(ui.homeShop);
+      renderShopInto(ui.resultShop);
+    }
+
+    // =========================================================
+    // 4. ゲーム状態管理
+    // =========================================================
+    const keys = new Set();
+    let meta = loadMeta();
+    let state = null;
+    let currentChoices = [];
+    let lastTimestamp = 0;
+
+    function createInitialState(initialPhase = "home") {
+      const bonusAtk = (meta.upgrades.atk || 0) * META_UPGRADES[0].bonusPerLv;
+      const bonusHp  = (meta.upgrades.hp  || 0) * META_UPGRADES[1].bonusPerLv;
+      const bonusSpd = (meta.upgrades.spd || 0) * META_UPGRADES[2].bonusPerLv;
+
+      return {
+        phase: initialPhase, // "home" | "playing" | "levelup" | "gameover" | "clear"
+        elapsedSec: 0,
+        kills: 0,
+        runPoints: 0,
+        spawnTimer: 0.4,
+        shakeTime: 0,
+        damageFlash: 0,
+        player: {
+          x: canvas.width / 2,
+          y: canvas.height / 2,
+          radius: CONFIG.player.radius,
+          hp: CONFIG.player.maxHp + bonusHp,
+          maxHp: CONFIG.player.maxHp + bonusHp,
+          speed: CONFIG.player.speed + bonusSpd,
+          invincibleTimer: 0,
+          pickupRadius: CONFIG.player.pickupRadius,
+          fireIntervalSec: CONFIG.player.fireIntervalSec,
+          fireTimer: 0,
+          bulletSpeed: CONFIG.player.bulletSpeed,
+          bulletRadius: CONFIG.player.bulletRadius,
+          bulletDamage: CONFIG.player.bulletDamage + bonusAtk,
+          bulletCount: CONFIG.player.bulletCount,
+          level: 1,
+          exp: 0,
+          expRequired: CONFIG.exp.baseRequired
+        },
+        enemies: [],
+        bullets: [],
+        gems: [],
+        particles: []
+      };
+    }
+
+    function openHome() {
+      state = createInitialState("home");
+      currentChoices = [];
+      ui.homeOverlay.classList.add("active");
+      ui.levelupOverlay.classList.remove("active");
+      ui.resultOverlay.classList.remove("active");
+      renderShops();
+      updateHud();
+    }
+
+    function startGame() {
+      state = createInitialState("playing");
+      currentChoices = [];
+      keys.clear();
+      ui.homeOverlay.classList.remove("active");
+      ui.levelupOverlay.classList.remove("active");
+      ui.resultOverlay.classList.remove("active");
+      updateHud();
+    }
+
+    // =========================================================
+    // 5. 入力処理
+    // =========================================================
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      keys.add(key);
+
+      if (state.phase === "home") {
+        if (key === "enter") startGame();
+      } else if (state.phase === "levelup") {
+        if (key === "1" || key === "2" || key === "3") {
+          const idx = Number(key) - 1;
+          if (currentChoices[idx]) selectUpgrade(idx);
+        }
+      } else if (state.phase === "gameover" || state.phase === "clear") {
+        if (key === "r") startGame();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys.delete(e.key.toLowerCase());
+    });
+
+    ui.startBtn.addEventListener("click", startGame);
+    ui.retryBtn.addEventListener("click", startGame);
+    ui.toHomeBtn.addEventListener("click", openHome);
+    ui.homeResetBtn.addEventListener("click", resetMeta);
+    ui.resultResetBtn.addEventListener("click", resetMeta);
+
+    // =========================================================
+    // 6. ユーティリティ
+    // =========================================================
+    function formatTime(sec) {
+      const clamped = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(clamped / 60)).padStart(2, "0");
+      const s = String(clamped % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function spawnParticles(x, y, color, count = 8, speed = 130) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = speed * (0.4 + Math.random() * 0.8);
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * mag,
+          vy: Math.sin(angle) * mag,
+          size: 3 + Math.floor(Math.random() * 4),
+          life: 0.22 + Math.random() * 0.24,
+          maxLife: 0.46,
+          color
+        });
+      }
+    }
+
+    // =========================================================
+    // 7. 敵スポーン・攻撃・LvUP・終了処理
+    // =========================================================
+    function spawnEnemy() {
+      if (state.enemies.length >= CONFIG.spawn.maxEnemies) return;
+
+      const progress = Math.min(1, state.elapsedSec / CONFIG.clearTimeSec);
+      const roll = Math.random();
+      let typeKey = "normal";
+      if (progress > 0.22 && roll < 0.28) {
+        typeKey = "fast";
+      } else if (progress > 0.45 && roll > 0.80) {
+        typeKey = "tank";
+      }
+
+      const spec = CONFIG.enemies[typeKey];
+      const hpScale = 1 + progress * 1.35;
+      const speedScale = 1 + progress * 0.2;
+
+      const margin = 36;
+      const side = Math.floor(Math.random() * 4);
+      let x = 0;
+      let y = 0;
+      if (side === 0) {
+        x = Math.random() * canvas.width;
+        y = -margin;
+      } else if (side === 1) {
+        x = canvas.width + margin;
+        y = Math.random() * canvas.height;
+      } else if (side === 2) {
+        x = Math.random() * canvas.width;
+        y = canvas.height + margin;
+      } else {
+        x = -margin;
+        y = Math.random() * canvas.height;
+      }
+
+      const colorMap = {
+        normal: CONFIG.colors.enemyNormal,
+        fast: CONFIG.colors.enemyFast,
+        tank: CONFIG.colors.enemyTank
+      };
+
+      state.enemies.push({
+        x,
+        y,
+        size: spec.size,
+        hp: Math.round(spec.hp * hpScale),
+        maxHp: Math.round(spec.hp * hpScale),
+        speed: spec.speed * speedScale,
+        damage: spec.damage,
+        exp: spec.exp,
+        type: spec.type,
+        color: colorMap[typeKey],
+        hitFlashTimer: 0
+      });
+    }
+
+    function fireAutoShot() {
+      if (state.enemies.length === 0) return;
+
+      const p = state.player;
+      let nearest = null;
+      let nearestDistSq = Infinity;
+
+      for (const e of state.enemies) {
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < nearestDistSq) {
+          nearestDistSq = dSq;
+          nearest = e;
+        }
+      }
+
+      if (!nearest) return;
+
+      const baseAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+      const count = p.bulletCount;
+      const spread = CONFIG.player.bulletSpreadRad;
+
+      for (let i = 0; i < count; i++) {
+        const offset = (i - (count - 1) / 2) * spread;
+        const angle = baseAngle + offset;
+        state.bullets.push({
+          x: p.x + Math.cos(angle) * (p.radius + 4),
+          y: p.y + Math.sin(angle) * (p.radius + 4),
+          vx: Math.cos(angle) * p.bulletSpeed,
+          vy: Math.sin(angle) * p.bulletSpeed,
+          radius: p.bulletRadius,
+          damage: p.bulletDamage,
+          life: 1.8
+        });
+      }
+    }
+
+    function openLevelUpModal() {
+      state.phase = "levelup";
+      const shuffled = [...RUN_UPGRADES].sort(() => Math.random() - 0.5);
+      currentChoices = shuffled.slice(0, 3);
+
+      ui.upgradeCards.innerHTML = "";
+      currentChoices.forEach((upg, index) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "card";
+        card.innerHTML = `
+          <span class="card-key">KEY ${index + 1}</span>
+          <div class="card-icon" style="color: ${upg.color};">${upg.badge}</div>
+          <div class="card-name">${upg.name}</div>
+          <div class="card-desc">${upg.desc}</div>
+        `;
+        card.addEventListener("click", () => selectUpgrade(index));
+        ui.upgradeCards.appendChild(card);
+      });
+
+      ui.levelupOverlay.classList.add("active");
+    }
+
+    function selectUpgrade(index) {
+      const choice = currentChoices[index];
+      if (!choice) return;
+      choice.apply(state.player);
+      spawnParticles(state.player.x, state.player.y, choice.color, 16, 180);
+      ui.levelupOverlay.classList.remove("active");
+      state.phase = "playing";
+      updateHud();
+    }
+
+    function endGame(isClear) {
+      state.phase = isClear ? "clear" : "gameover";
+      const bonus = isClear ? CONFIG.clearBonusPt : CONFIG.gameOverBonusPt;
+      const totalEarned = state.runPoints + bonus;
+      meta.points += totalEarned;
+      saveMeta();
+
+      ui.resultTitle.textContent = isClear ? "STAGE CLEAR!" : "GAME OVER";
+      ui.resultTitle.style.color = isClear ? "#39ff88" : "#ff4d8d";
+      ui.resultSub.textContent = isClear
+        ? `90秒間生き延びた！（クリアボーナス +${bonus} PT）`
+        : `HPが0になった。（参加ボーナス +${bonus} PT）`;
+      ui.resultTime.textContent = formatTime(state.elapsedSec);
+      ui.resultLevel.textContent = String(state.player.level);
+      ui.resultKills.textContent = String(state.kills);
+      ui.resultEarned.textContent = `+${totalEarned}`;
+
+      renderShops();
+      updateHud();
+      ui.resultOverlay.classList.add("active");
+    }
+
+    // =========================================================
+    // 8. メイン更新処理
+    // =========================================================
+    function update(dt) {
+      if (state.phase !== "playing") return;
+
+      const p = state.player;
+      state.elapsedSec += dt;
+
+      if (state.elapsedSec >= CONFIG.clearTimeSec) {
+        state.elapsedSec = CONFIG.clearTimeSec;
+        endGame(true);
+        return;
+      }
+
+      if (p.invincibleTimer > 0) p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+      if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+      if (state.damageFlash > 0) state.damageFlash = Math.max(0, state.damageFlash - dt);
+
+      // 移動
+      let moveX = 0;
+      let moveY = 0;
+      if (keys.has("w") || keys.has("arrowup")) moveY -= 1;
+      if (keys.has("s") || keys.has("arrowdown")) moveY += 1;
+      if (keys.has("a") || keys.has("arrowleft")) moveX -= 1;
+      if (keys.has("d") || keys.has("arrowright")) moveX += 1;
+
+      if (moveX !== 0 || moveY !== 0) {
+        const len = Math.hypot(moveX, moveY);
+        p.x += (moveX / len) * p.speed * dt;
+        p.y += (moveY / len) * p.speed * dt;
+      }
+
+      p.x = Math.max(p.radius, Math.min(canvas.width - p.radius, p.x));
+      p.y = Math.max(p.radius, Math.min(canvas.height - p.radius, p.y));
+
+      // スポーン
+      const progress = state.elapsedSec / CONFIG.clearTimeSec;
+      const currentSpawnInterval =
+        CONFIG.spawn.initialIntervalSec -
+        (CONFIG.spawn.initialIntervalSec - CONFIG.spawn.minIntervalSec) * progress;
+
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnEnemy();
+        if (progress > 0.55) spawnEnemy();
+        state.spawnTimer = currentSpawnInterval;
+      }
+
+      // オート射撃
+      p.fireTimer -= dt;
+      if (p.fireTimer <= 0) {
+        fireAutoShot();
+        p.fireTimer = p.fireIntervalSec;
+      }
+
+      // 弾更新と衝突
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+
+        const outOfBounds =
+          b.x < -50 || b.x > canvas.width + 50 || b.y < -50 || b.y > canvas.height + 50;
+        if (b.life <= 0 || outOfBounds) {
+          state.bullets.splice(i, 1);
+          continue;
+        }
+
+        let hit = false;
+        for (let j = state.enemies.length - 1; j >= 0; j--) {
+          const e = state.enemies[j];
+          const dist = Math.hypot(b.x - e.x, b.y - e.y);
+          if (dist < b.radius + e.size) {
+            e.hp -= b.damage;
+            e.hitFlashTimer = 0.08;
+            spawnParticles(b.x, b.y, CONFIG.colors.bullet, 4, 90);
+            hit = true;
+
+            if (e.hp <= 0) {
+              state.kills += 1;
+              state.runPoints += CONFIG.pointsPerKill;
+              spawnParticles(e.x, e.y, e.color, 10, 150);
+              state.gems.push({ x: e.x, y: e.y, value: e.exp, size: 5 });
+              state.enemies.splice(j, 1);
+            }
+            break;
+          }
+        }
+
+        if (hit) state.bullets.splice(i, 1);
+      }
+
+      // 敵追跡と接触
+      for (const e of state.enemies) {
+        if (e.hitFlashTimer > 0) e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        e.x += (dx / dist) * e.speed * dt;
+        e.y += (dy / dist) * e.speed * dt;
+
+        if (dist < p.radius + e.size && p.invincibleTimer <= 0) {
+          p.hp = Math.max(0, p.hp - e.damage);
+          p.invincibleTimer = CONFIG.player.invincibleSec;
+          state.shakeTime = 0.16;
+          state.damageFlash = 0.22;
+          spawnParticles(p.x, p.y, "#ff3366", 10, 150);
+
+          if (p.hp <= 0) {
+            endGame(false);
+            return;
+          }
+        }
+      }
+
+      // ジェム吸引・回収
+      for (let i = state.gems.length - 1; i >= 0; i--) {
+        const g = state.gems[i];
+        const dx = p.x - g.x;
+        const dy = p.y - g.y;
+        const dist = Math.hypot(dx, dy) || 1;
+
+        if (dist < p.pickupRadius) {
+          const pullSpeed = 360;
+          g.x += (dx / dist) * pullSpeed * dt;
+          g.y += (dy / dist) * pullSpeed * dt;
+        }
+
+        if (dist < p.radius + g.size + 4) {
+          p.exp += g.value;
+          state.gems.splice(i, 1);
+
+          if (p.exp >= p.expRequired) {
+            p.exp -= p.expRequired;
+            p.level += 1;
+            p.expRequired = Math.ceil(p.expRequired * CONFIG.exp.growthRate + 2);
+            updateHud();
+            openLevelUpModal();
+            return;
+          }
+        }
+      }
+
+      // パーティクル
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      updateHud();
+    }
+
+    function updateHud() {
+      const p = state.player;
+      ui.hpText.textContent = `${p.hp} / ${p.maxHp}`;
+      ui.hpFill.style.width = `${(p.hp / p.maxHp) * 100}%`;
+
+      ui.expText.textContent = `${p.exp} / ${p.expRequired}`;
+      ui.expFill.style.width = `${Math.min(100, (p.exp / p.expRequired) * 100)}%`;
+
+      ui.timeText.textContent = formatTime(state.elapsedSec);
+      ui.levelText.textContent = String(p.level);
+      ui.killsText.textContent = String(state.kills);
+      ui.ptsText.textContent = String(meta.points + (state.phase === "playing" || state.phase === "levelup" ? state.runPoints : 0));
+    }
+
+    // =========================================================
+    // 9. 描画処理（ドット・レトロ風：四角ベース）
+    // =========================================================
+    function drawPixelRect(cx, cy, halfSize, fillColor, borderColor = null) {
+      const x = Math.round(cx - halfSize);
+      const y = Math.round(cy - halfSize);
+      const w = Math.round(halfSize * 2);
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(x, y, w, w);
+      if (borderColor) {
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, w);
+      }
+    }
+
+    function render() {
+      ctx.save();
+
+      // 背景
+      ctx.fillStyle = CONFIG.colors.bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // シェイク
+      if (state.shakeTime > 0) {
+        const mag = 5;
+        ctx.translate(
+          Math.round((Math.random() - 0.5) * mag * 2),
+          Math.round((Math.random() - 0.5) * mag * 2)
+        );
+      }
+
+      // うっすらグリッド
+      ctx.strokeStyle = CONFIG.colors.grid;
+      ctx.lineWidth = 1;
+      const g = CONFIG.gridSize;
+      ctx.beginPath();
+      for (let x = 0; x < canvas.width; x += g) {
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, canvas.height);
+      }
+      for (let y = 0; y < canvas.height; y += g) {
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(canvas.width, y + 0.5);
+      }
+      ctx.stroke();
+
+      // 経験値ジェム（緑のドット十字＋四角）
+      for (const gem of state.gems) {
+        const gx = Math.round(gem.x);
+        const gy = Math.round(gem.y);
+        ctx.fillStyle = CONFIG.colors.gem;
+        ctx.fillRect(gx - 2, gy - 6, 4, 12);
+        ctx.fillRect(gx - 6, gy - 2, 12, 4);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(gx - 1, gy - 1, 2, 2);
+      }
+
+      // 弾（黄色の四角ドット）
+      for (const b of state.bullets) {
+        drawPixelRect(b.x, b.y, b.radius, CONFIG.colors.bullet, "#ffffff");
+      }
+
+      // 敵（四角ベースで種類を区別）
+      for (const e of state.enemies) {
+        const fill = e.hitFlashTimer > 0 ? CONFIG.colors.hitFlash : e.color;
+        if (e.type === "normal") {
+          drawPixelRect(e.x, e.y, e.size, fill, "#070b14");
+          drawPixelRect(e.x, e.y, e.size * 0.35, "#070b14");
+        } else if (e.type === "fast") {
+          // 速い敵：細長い四角＋コア
+          const x = Math.round(e.x - e.size);
+          const y = Math.round(e.y - e.size);
+          ctx.fillStyle = fill;
+          ctx.fillRect(x, y, e.size * 2, e.size * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(Math.round(e.x - 2), Math.round(e.y - 2), 4, 4);
+        } else {
+          // タンク：二重四角
+          drawPixelRect(e.x, e.y, e.size, fill, "#ffffff");
+          drawPixelRect(e.x, e.y, e.size * 0.55, "#070b14");
+          drawPixelRect(e.x, e.y, e.size * 0.25, fill);
+        }
+      }
+
+      // 自機（シアンの四角＋白コア＋ドット枠）
+      const p = state.player;
+      const blinkSkip = p.invincibleTimer > 0 && Math.floor(p.invincibleTimer * 20) % 2 === 0;
+      if (!blinkSkip) {
+        // 回収範囲ガイド（破線四角）
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.14)";
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(
+          Math.round(p.x - p.pickupRadius),
+          Math.round(p.y - p.pickupRadius),
+          Math.round(p.pickupRadius * 2),
+          Math.round(p.pickupRadius * 2)
+        );
+        ctx.restore();
+
+        drawPixelRect(p.x, p.y, p.radius, CONFIG.colors.player, "#ffffff");
+        drawPixelRect(p.x, p.y, Math.max(4, p.radius * 0.4), CONFIG.colors.playerCore);
+      }
+
+      // パーティクル（四角ドット）
+      for (const pt of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+        ctx.restore();
+      }
+
+      // 被弾フラッシュ
+      if (state.damageFlash > 0) {
+        ctx.fillStyle = `rgba(255, 40, 80, ${state.damageFlash * 0.55})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 10. メインループ開始
+    // =========================================================
+    function loop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    openHome();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
